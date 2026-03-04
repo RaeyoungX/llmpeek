@@ -1,13 +1,39 @@
 {
-  "name": "sdk",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "name": "@llmpeek/sdk",
+  "version": "0.1.0",
+  "description": "Lightweight LLM observability SDK",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs"
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "check-types": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "openai": "^4.0.0"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "*",
+    "@types/node": "^22.0.0",
+    "openai": "^4.0.0",
+    "tsup": "^8.5.1",
+    "typescript": "5.9.2",
+    "vitest": "^3.0.0"
+  },
+  "keywords": [
+    "llm",
+    "observability",
+    "openai",
+    "tracing"
+  ],
+  "license": "MIT"
 }
