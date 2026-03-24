@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "Web (Next.js)",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "apps/web"],
+      "port": 3000,
+      "autoPort": true
+    },
+    {
+      "name": "SDK (tsc watch)",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsc", "--watch", "--project", "packages/sdk/tsconfig.json"],
+      "port": 0
+    }
+  ]
+}
