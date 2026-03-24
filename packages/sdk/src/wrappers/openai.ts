@@ -16,7 +16,8 @@ import type {
 import type { Stream } from 'openai/streaming';
 
 import { reportQueue } from '../utils/queue.js';
-import type { LLMPeekOptions } from '../types.js';
+import { estimateCost } from '../utils/cost.js';
+import type { LLMPeekOptions, Provider } from '../types.js';
 
 // Extracts the RequestOptions type directly from the SDK so we never need to
 // import internal `openai/core` ourselves.
@@ -34,6 +35,7 @@ function createTrackingIterator(
   source: AsyncIterator<ChatCompletionChunk>,
   params: ChatCompletionCreateParamsStreaming,
   startTime: number,
+  provider: Provider,
   llmpeekOptions: LLMPeekOptions | undefined,
 ): AsyncIterableIterator<ChatCompletionChunk> {
   let reported = false;
@@ -45,10 +47,13 @@ function createTrackingIterator(
     reported = true;
     try {
       reportQueue.add({
+        provider,
+        model: params.model,
         startTime: new Date(startTime).toISOString(),
         latencyMs: Date.now() - startTime,
         inputTokens,
         outputTokens,
+        costUsd: estimateCost(provider, params.model, inputTokens, outputTokens),
         messages: params.messages,
         metadata: llmpeekOptions?.metadata,
       });
@@ -108,6 +113,7 @@ function wrapStream(
   stream: Stream<ChatCompletionChunk>,
   params: ChatCompletionCreateParamsStreaming,
   startTime: number,
+  provider: Provider,
   llmpeekOptions: LLMPeekOptions | undefined,
 ): Stream<ChatCompletionChunk> {
   return new Proxy(stream, {
@@ -116,7 +122,7 @@ function wrapStream(
         return (): AsyncIterator<ChatCompletionChunk> => {
           const iterable: AsyncIterable<ChatCompletionChunk> = target;
           const iterator = iterable[Symbol.asyncIterator]();
-          return createTrackingIterator(iterator, params, startTime, llmpeekOptions);
+          return createTrackingIterator(iterator, params, startTime, provider, llmpeekOptions);
         };
       }
 
@@ -146,6 +152,7 @@ function wrapStream(
  */
 function buildInterceptedCreate(
   completions: OpenAI['chat']['completions'],
+  provider: Provider,
   llmpeekOptions: LLMPeekOptions | undefined,
 ) {
   const original = completions.create.bind(completions);
@@ -166,7 +173,7 @@ function buildInterceptedCreate(
       ) => Promise<Stream<ChatCompletionChunk>>;
 
       return streamingOriginal(params as ChatCompletionCreateParamsStreaming, options).then(
-        (stream) => wrapStream(stream, params as ChatCompletionCreateParamsStreaming, startTime, llmpeekOptions),
+        (stream) => wrapStream(stream, params as ChatCompletionCreateParamsStreaming, startTime, provider, llmpeekOptions),
       );
     }
 
@@ -179,11 +186,16 @@ function buildInterceptedCreate(
     return nonStreamingOriginal(params as ChatCompletionCreateParamsNonStreaming, options).then(
       (response) => {
         try {
+          const inputTokens = response.usage?.prompt_tokens ?? null;
+          const outputTokens = response.usage?.completion_tokens ?? null;
           reportQueue.add({
+            provider,
+            model: params.model,
             startTime: new Date(startTime).toISOString(),
             latencyMs: Date.now() - startTime,
-            inputTokens: response.usage?.prompt_tokens ?? null,
-            outputTokens: response.usage?.completion_tokens ?? null,
+            inputTokens,
+            outputTokens,
+            costUsd: estimateCost(provider, params.model, inputTokens, outputTokens),
             messages: params.messages,
             response,
             metadata: llmpeekOptions?.metadata,
@@ -228,6 +240,18 @@ export function wrapOpenAI<T extends OpenAI>(
   client: T,
   llmpeekOptions?: LLMPeekOptions,
 ): T {
+  return wrapOpenAICompatible(client, 'openai', llmpeekOptions);
+}
+
+/**
+ * Internal helper shared by wrapOpenAI and wrapDeepSeek — both use the
+ * OpenAI SDK wire format, only the `provider` tag differs.
+ */
+export function wrapOpenAICompatible<T extends OpenAI>(
+  client: T,
+  provider: Provider,
+  llmpeekOptions?: LLMPeekOptions,
+): T {
   return new Proxy(client, {
     get(target, prop, receiver) {
       if (prop !== 'chat') {
@@ -252,7 +276,7 @@ export function wrapOpenAI<T extends OpenAI>(
           return new Proxy(completions, {
             get(completionsTarget, completionsProp, completionsReceiver) {
               if (completionsProp === 'create') {
-                return buildInterceptedCreate(completionsTarget, llmpeekOptions);
+                return buildInterceptedCreate(completionsTarget, provider, llmpeekOptions);
               }
               return Reflect.get(completionsTarget, completionsProp, completionsReceiver);
             },

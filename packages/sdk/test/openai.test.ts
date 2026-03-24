@@ -138,8 +138,11 @@ describe('wrapOpenAI', () => {
     expect(reportQueue.add).toHaveBeenCalledOnce();
     expect(reportQueue.add).toHaveBeenCalledWith(
       expect.objectContaining({
+        provider: 'openai',
+        model: 'gpt-4o',
         inputTokens: 10,
         outputTokens: 5,
+        costUsd: expect.any(Number),
         latencyMs: expect.any(Number),
         messages: MESSAGES,
         response: FAKE_COMPLETION,
@@ -193,8 +196,11 @@ describe('wrapOpenAI', () => {
     expect(reportQueue.add).toHaveBeenCalledOnce();
     expect(reportQueue.add).toHaveBeenCalledWith(
       expect.objectContaining({
+        provider: 'openai',
+        model: 'gpt-4o',
         inputTokens: 10,
         outputTokens: 3,
+        costUsd: expect.any(Number),
         latencyMs: expect.any(Number),
         messages: MESSAGES,
         metadata: { feature: 'chat-v2', promptVersion: 'v1' },

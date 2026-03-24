@@ -19,12 +19,21 @@
     "test:watch": "vitest"
   },
   "peerDependencies": {
-    "openai": "^4.0.0"
+    "openai": "^4.0.0",
+    "@anthropic-ai/sdk": "^0.30.0",
+    "@google/generative-ai": "^0.21.0"
+  },
+  "peerDependenciesMeta": {
+    "openai": { "optional": true },
+    "@anthropic-ai/sdk": { "optional": true },
+    "@google/generative-ai": { "optional": true }
   },
   "devDependencies": {
     "@repo/typescript-config": "*",
     "@types/node": "^22.0.0",
     "openai": "^4.0.0",
+    "@anthropic-ai/sdk": "^0.30.0",
+    "@google/generative-ai": "^0.21.0",
     "tsup": "^8.5.1",
     "typescript": "5.9.2",
     "vitest": "^3.0.0"
@@ -33,6 +42,9 @@
     "llm",
     "observability",
     "openai",
+    "anthropic",
+    "gemini",
+    "deepseek",
     "tracing"
   ],
   "license": "MIT"
