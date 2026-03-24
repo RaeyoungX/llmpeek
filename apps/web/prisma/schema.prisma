@@ -100,6 +100,27 @@ model Trace {
 // Experiment — prompt A/B testing (Phase 3, schema defined now)
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// TestCase — reusable test inputs for experiments
+// ---------------------------------------------------------------------------
+
+model TestCase {
+  id           String   @id @default(cuid())
+  experimentId String
+  input        String   // The user prompt / test input
+  expected     String?  // Optional expected output for reference
+  createdAt    DateTime @default(now())
+
+  experiment Experiment        @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+  scores     ExperimentScore[]
+
+  @@index([experimentId])
+}
+
+// ---------------------------------------------------------------------------
+// Experiment — prompt A/B testing
+// ---------------------------------------------------------------------------
+
 model Experiment {
   id          String   @id @default(cuid())
   userId      String
@@ -109,8 +130,9 @@ model Experiment {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  runs ExperimentRun[]
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  testCases TestCase[]
+  runs      ExperimentRun[]
 
   @@index([userId])
 }
@@ -121,10 +143,18 @@ enum ExperimentStatus {
   COMPLETED
 }
 
+// ---------------------------------------------------------------------------
+// ExperimentRun — one execution of an experiment with a specific config
+// ---------------------------------------------------------------------------
+
 model ExperimentRun {
   id           String   @id @default(cuid())
   experimentId String
-  promptVersion String
+  label        String   // e.g. "v1-gpt4o", "v2-claude"
+  provider     String   // openai | anthropic | deepseek | gemini
+  model        String
+  systemPrompt String?  // The system prompt for this run variant
+  temperature  Float    @default(0)
   status       ExperimentStatus @default(DRAFT)
   startedAt    DateTime?
   completedAt  DateTime?
@@ -136,19 +166,33 @@ model ExperimentRun {
   @@index([experimentId])
 }
 
+// ---------------------------------------------------------------------------
+// ExperimentScore — result of running one test case in one run
+// ---------------------------------------------------------------------------
+
 model ExperimentScore {
-  id    String @id @default(cuid())
-  runId String
+  id         String @id @default(cuid())
+  runId      String
+  testCaseId String
 
-  input    String
-  output   String?
-  score    Float?
-  judgeModel String?
-  judgeReason String?
-  latencyMs  Int?
-  createdAt  DateTime @default(now())
+  output      String?  // LLM response text
+  latencyMs   Int?
+  inputTokens Int?
+  outputTokens Int?
+  costUsd     Float?
+  error       String?
 
-  run ExperimentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  // AI Judge evaluation
+  score       Float?   // 0.0–1.0 from the judge
+  judgeModel  String?  // e.g. "gpt-4o"
+  judgeReason String?  // Judge's explanation
 
+  createdAt DateTime @default(now())
+
+  run      ExperimentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  testCase TestCase      @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, testCaseId])
   @@index([runId])
+  @@index([testCaseId])
 }

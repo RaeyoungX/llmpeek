@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
-import { BarChart3, FileText, Settings, Activity } from "lucide-react";
+import { BarChart3, FileText, FlaskConical, Settings, Activity } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: BarChart3 },
   { href: "/dashboard/logs", label: "Logs", icon: FileText },
+  { href: "/dashboard/experiments", label: "Experiments", icon: FlaskConical },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
